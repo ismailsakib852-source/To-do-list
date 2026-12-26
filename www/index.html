@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>টু-ডু লিস্ট</title>
+  <style>
+    body { font-family: sans-serif; max-width: 600px; margin: 24px auto; padding: 0 16px; background: #f6f7f9; }
+    .row { display: flex; gap: 8px; }
+    input { flex: 1; padding: 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 16px; }
+    button { padding: 12px 16px; border: 0; border-radius: 8px; background: #1a73e8; color: #fff; font-weight: 600; }
+    .task { background: #fff; padding: 12px; border-radius: 10px; margin-top: 10px; display: flex; justify-content: space-between; align-items: center; }
+    .done { text-decoration: line-through; color: #777; }
+    .meta { font-size: 12px; color: #666; }
+  </style>
+</head>
+<body>
+  <h2>টু-ডু লিস্ট (৩০ দিনে অটো ডিলিট)</h2>
+  <div class="row">
+    <input id="taskInput" placeholder="নতুন কাজ লিখুন..." />
+    <button onclick="addTask()">যোগ</button>
+  </div>
+  <div id="list"></div>
+
+  <script>
+    const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
+    const KEY = "my_todo_30d_v1";
+
+    function loadTasks() {
+      const now = Date.now();
+      const raw = JSON.parse(localStorage.getItem(KEY) || "[]");
+      const kept = raw.filter(t => !(t.completedAt && (now - t.completedAt >= THIRTY_DAYS_MS)));
+      localStorage.setItem(KEY, JSON.stringify(kept));
+      return kept;
+    }
+
+    function saveTasks(tasks) {
+      localStorage.setItem(KEY, JSON.stringify(tasks));
+      render();
+    }
+
+    function addTask() {
+      const input = document.getElementById("taskInput");
+      const title = input.value.trim();
+      if (!title) return;
+      const tasks = loadTasks();
+      tasks.unshift({ id: Date.now(), title, completedAt: null });
+      input.value = "";
+      saveTasks(tasks);
+    }
+
+    function toggleTask(id) {
+      const tasks = loadTasks().map(t => {
+        if (t.id !== id) return t;
+        return { ...t, completedAt: t.completedAt ? null : Date.now() };
+      });
+      saveTasks(tasks);
+    }
+
+    function daysLeft(completedAt) {
+      const elapsed = Date.now() - completedAt;
+      const rem = Math.ceil((THIRTY_DAYS_MS - elapsed) / (24 * 60 * 60 * 1000));
+      return Math.max(0, rem);
+    }
+
+    function render() {
+      const tasks = loadTasks();
+      const el = document.getElementById("list");
+      el.innerHTML = tasks.map(t => `
+        <div class="task">
+          <div>
+            <div class="${t.completedAt ? 'done' : ''}">${t.title}</div>
+            <div class="meta">${t.completedAt ? `কমপ্লিট হয়েছে • ${daysLeft(t.completedAt)} দিন পর ডিলিট হবে` : 'চলমান'}</div>
+          </div>
+          <button onclick="toggleTask(${t.id})">${t.completedAt ? 'আনডু' : 'কমপ্লিট'}</button>
+        </div>
+      `).join("");
+    }
+
+    render();
+  </script>
+</body>
+</html>
